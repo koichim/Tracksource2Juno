@@ -48,6 +48,23 @@ def normalize_filename(path):
     
     return name.lower()
 
+def resolve_external_json_path(dir_name):
+    """
+    Resolves the external chart JSON path for a chart directory name.
+    Checks the year from the first 4 characters first, then year + 1 if not found.
+    """
+    year_prefix = dir_name[:4]
+    candidate_years = [year_prefix]
+    if year_prefix.isdigit():
+        candidate_years.append(f"{int(year_prefix) + 1:04d}")
+
+    for year in candidate_years:
+        candidate_path = f"/mnt/h/music/{year}/tracks/{dir_name}.json"
+        if os.path.exists(candidate_path):
+            return candidate_path
+
+    return f"/mnt/h/music/{year_prefix}/tracks/{dir_name}.json"
+
 def load_external_json(json_path):
     """Loads external chart JSON and returns it as a dict."""
     if not os.path.exists(json_path):
@@ -132,14 +149,11 @@ def convert_xspf(xspf_path):
                 if len(parts) >= 2:
                     dir_name = parts[0]
                     base_filename = parts[-1]
-                    year_prefix = dir_name[:4]
-                    
-                    external_json_path = f"/mnt/h/music/{year_prefix}/tracks/{dir_name}.json"
-                    
-                    metadata = json_cache.get(external_json_path)
-                    if metadata is None:
-                        metadata = load_external_json(external_json_path)
-                        json_cache[external_json_path] = metadata
+                    external_json_path = resolve_external_json_path(dir_name)
+
+                    if external_json_path not in json_cache:
+                        json_cache[external_json_path] = load_external_json(external_json_path)
+                    metadata = json_cache[external_json_path]
                     
                     found = False
                     if metadata and "chart" in metadata:
